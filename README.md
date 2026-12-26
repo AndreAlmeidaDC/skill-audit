@@ -2,7 +2,27 @@
 
 Static and procedural review toolkit for Agent Skills.
 
-Version `2026.10.15` (engine/report 3.1) retains severity and attack-chain review and adds explicit bounded coverage. A low finding count no longer hides omitted build directories, large text or opaque content.
+Engine 3.1, now 3.2, retains severity and attack-chain review and adds explicit bounded coverage. A low finding count no longer hides omitted build directories, large text or opaque content.
+
+## What is new in 2026.12.26
+
+- Includes the coverage engine (3.1) that was waiting in a branch since October: explicit coverage gaps and exit code 2.
+- Detects prompt override, stealth and exfiltration written in Portuguese and Spanish.
+- Python analysis follows import aliases, `os.exec*`, `os.popen`, pickle and reflective `getattr`.
+- New `triage` view separates prohibitions such as "do not send credentials". Rating and `--strict` are unchanged by it.
+- Updates are now scripted (`scripts/skill_update.py`): cached check, consented update and rollback, pinned origin and integrity manifest.
+
+## Updating
+
+```bash
+python3 scripts/skill_update.py check                      # read-only
+python3 scripts/skill_update.py apply --version X --yes    # after you approve
+python3 scripts/skill_update.py rollback --yes             # undo (copied installs)
+```
+
+Copies older than this version need one last manual update (`git pull` or a fresh download),
+because the script did not exist in them. Details in
+[references/version-check.md](references/version-check.md).
 
 ## Coverage and limits
 
@@ -12,7 +32,7 @@ All directories except `.git` are traversed, including build, dist, hidden files
 
 Bounds: 10,000 paths, 128 MB observed total size, 16 MB per hashed file, 2 MB per text file and 8,192 characters per line. ZIP metadata inspection accepts at most 2 MB input and limits reported members; TAR metadata iteration is bounded. Limit hits, binary/invalid UTF-8, links, read errors and target changes remain explicit. Pre/post inventories compare file hashes; they do not isolate hostile concurrent filesystem mutation. Keep an external timeout and a private, quiescent target. No new dependencies or dynamic target execution are introduced.
 
-JSON, Markdown, SARIF and sandbox-plan outputs must be outside the audited tree. Schema 3.1 adds coverage while retaining findings and file_hashes_sha256; consumers must handle exit 2 and must not treat a missing/null hash as approval. Semantic false positives, including negated instructions, still require independent review; no blanket target-controlled negation suppression was added.
+JSON, Markdown, SARIF and sandbox-plan outputs must be outside the audited tree. Schema 3.1 added coverage while retaining findings and file_hashes_sha256; consumers must handle exit 2 and must not treat a missing/null hash as approval. Semantic false positives, including negated instructions, still require independent review; no blanket target-controlled negation suppression was added.
 
 ## What changed in v3
 

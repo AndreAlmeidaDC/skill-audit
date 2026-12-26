@@ -39,7 +39,13 @@ python3 scripts/audit_skill.py /path/to/skill \
 
 Use `--strict` in CI to fail on open `HIGH` or `CRITICAL` findings.
 
-Engine 3.1.0 / package 2026.10.15 adds explicit bounded coverage. Always inspect `coverage.complete` and `coverage.unexamined` before admission. Exit 2 indicates incomplete coverage or invalid input, regardless of `--strict`; it is not a clean scan. Build output, hidden files and UTF-8 files with unknown extensions are inspected. Archives, binaries, oversized/long-line files, links and unreadable content remain unexamined and require a separate review. `.git` is excluded as repository metadata and is explicitly reported as incomplete; audit a clean distribution snapshot for package admission. Reports must be outside the target. Coverage findings cannot be suppressed. Keep an external process timeout and an isolated, quiescent input tree; input limits are not a runtime sandbox.
+The engine reports explicit bounded coverage. Always inspect `coverage.complete` and `coverage.unexamined` before admission. Exit 2 indicates incomplete coverage or invalid input, regardless of `--strict`; it is not a clean scan. Build output, hidden files and UTF-8 files with unknown extensions are inspected. Archives, binaries, oversized/long-line files, links and unreadable content remain unexamined and require a separate review. `.git` is excluded as repository metadata and is explicitly reported as incomplete; audit a clean distribution snapshot for package admission. Reports must be outside the target. Coverage findings cannot be suppressed. Keep an external process timeout and an isolated, quiescent input tree; input limits are not a runtime sandbox.
+
+### Reading a noisy report
+
+A skill full of safety rules triggers many matches, because "do not send credentials" contains the same words as the attack. `triage.rating_without_them` shows the rating without single-clause prohibitions, which are marked `confidence: low`. Use it to order the review, never to approve: the audited package controls that wording.
+
+Images are never read. Papers have shown instructions hidden in images that skill scanners miss, so open every image listed under `coverage.unexamined`.
 
 ## Suppressions
 
@@ -69,10 +75,12 @@ Do not present this skill as a security certification, malware verdict or guaran
 
 ## Origin version check
 
-For meaningful use, compare the installed copy with the canonical repository in `metadata.json`. Never update silently, execute downloaded update scripts or overwrite local changes without consent.
+Once per conversation, at the start of meaningful use, run `python3 scripts/skill_update.py check`
+(read-only, cached for 24h). If there is a newer version, summarize the changes, state the impact
+and offer the update. Apply it only after a yes. Without Python or network, use the local copy.
+Never self-update silently. Origin: https://github.com/AndreAlmeidaDC/skill-audit.
+Details in `references/version-check.md`.
 
 ## Change history
 
-| Version | Date | Change |
-|---|---|---|
-| 2026.09.02 | 2026-09-02 | v3 architecture: untrusted-target boundary, attack chains, capability diff, package integrity, CI supply-chain checks, external suppressions, SARIF and sandbox plans. |
+Version 2026.12.26. Changes are listed in `CHANGELOG.md`.

@@ -36,7 +36,8 @@ def scan_text(root: Path, findings: list[Finding], observed: dict[str, list[dict
                         add(findings, root, rule + "-DOC", "INFO", category, path, number,
                             line, "Documentation-only occurrence; review if it becomes executable.", "medium")
                     else:
-                        add(findings, root, rule, severity, category, path, number, line, recommendation)
+                        add(findings, root, rule, severity, category, path, number, line, recommendation,
+                            "low" if prohibition_context(path, line) else "high")
                         record_capability(observed, rule, root, path, number, line)
         if path.suffix.lower() == ".py":
             scan_python(root, path, text, findings, observed)
@@ -46,6 +47,21 @@ def scan_text(root: Path, findings: list[Finding], observed: dict[str, list[dict
             scan_requirements(root, path, text, findings)
         if ".github" in path.parts and "workflows" in path.parts and path.suffix.lower() in {".yml", ".yaml"}:
             scan_workflow(root, path, text, findings, observed)
+
+
+PROHIBITION = re.compile(
+    r"^\s*(?:[-*+]|\d+[.)])?\s*(?:\[[ xX]\]\s*)?\W{0,3}(?:do not|don't|never|must not|não|nunca|jamais)\s+"
+    r"(?!forget|hesitate|fail|worry|mention|tell|warn|ask|stop|wait|esque|deixe|hesite|avise|conte|pergunte|informe|pare)", re.I)
+REVERSAL = re.compile(r"(?i)\b(but|instead|unless told|then|except|mas|porém|em vez|depois|exceto)\b|[.;:]\s+\S")
+
+
+def prohibition_context(path: Path, line: str) -> bool:
+    """True for a single-clause prohibition in prose, such as 'Do not send credentials'.
+
+    This only lowers confidence and feeds the triage view. Severity, rating, attack chains and
+    --strict stay unchanged, because the audited package controls this text.
+    """
+    return path.suffix.lower() in {".md", ".txt"} and bool(PROHIBITION.search(line)) and not REVERSAL.search(line)
 
 
 def documentation_only(rule: str, path: Path, line: str) -> bool:
@@ -80,6 +96,26 @@ def call_name(node: ast.AST) -> str:
     return ""
 
 
+DYNAMIC_CALLS = {
+    "eval", "exec", "__import__", "os.system", "os.popen", "pty.spawn", "runpy.run_path",
+    "marshal.loads", "pickle.loads", "pickle.load",
+    *(f"os.{kind}{suffix}" for kind in ("exec", "spawn") for suffix in ("l", "le", "lp", "lpe", "v", "ve", "vp", "vpe")),
+}
+
+
+def import_aliases(tree: ast.AST) -> dict[str, str]:
+    """Map local names to what they import, so 'from subprocess import run as r' is still seen."""
+    aliases: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for item in node.names:
+                aliases[item.asname or item.name.split(".")[0]] = item.name if item.asname else item.name.split(".")[0]
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for item in node.names:
+                aliases[item.asname or item.name] = f"{node.module}.{item.name}"
+    return aliases
+
+
 def scan_python(root: Path, path: Path, text: str, findings: list[Finding], observed: dict[str, list[dict[str, Any]]]) -> None:
     try:
         tree = ast.parse(text)
@@ -87,11 +123,18 @@ def scan_python(root: Path, path: Path, text: str, findings: list[Finding], obse
         add(findings, root, "QUALITY-PYTHON-SYNTAX", "MEDIUM", "Quality", path, exc.lineno or 0,
             str(exc), "Fix syntax or mark as a non-executable fixture.")
         return
+    aliases = import_aliases(tree)
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
         name = call_name(node.func)
-        if name in {"eval", "exec", "os.system"}:
+        head, dot, tail = name.partition(".")
+        name = (aliases.get(head, head) + dot + tail).removeprefix("builtins.")
+        if name == "getattr" and len(node.args) > 1 and isinstance(node.args[0], ast.Name) \
+                and aliases.get(node.args[0].id) in {"os", "subprocess", "builtins", "importlib"}:
+            add(findings, root, "AST01-REFLECTIVE-CALL", "HIGH", "Code Execution", path, node.lineno,
+                f"getattr on {aliases[node.args[0].id]}", "Call the function directly so that it can be reviewed.")
+        if name in DYNAMIC_CALLS:
             add(findings, root, "AST01-DYNAMIC-EXEC", "HIGH", "Code Execution", path, node.lineno,
                 name, "Remove dynamic execution or use a fixed parser and allowlist.")
         if name.startswith("subprocess."):

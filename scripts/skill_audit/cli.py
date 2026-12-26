@@ -72,6 +72,7 @@ def main() -> int:
         Path(args.sandbox_path).write_text(json.dumps(sandbox_plan(report), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     print(json.dumps({"risk_rating": report["risk_rating"], "posture_score": report["posture_score"],
+                      "triage": report["triage"],
                       "severity_counts": report["severity_counts"], "attack_chains": len(chains),
                       "findings": len(report["findings"])}, indent=2))
     if not coverage["complete"]:

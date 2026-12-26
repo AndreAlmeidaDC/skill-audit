@@ -15,6 +15,15 @@ The taxonomy follows the skill lifecycle rather than a flat list of suspicious s
 | Governance | Is ownership, provenance, approval, revocation or evidence missing? | no source, no changelog, no review trail |
 | Cross-platform reuse | Did a port lose host-specific security metadata or constraints? | dropped allowed-tools, browser or shell expansion |
 
+## Research behind the checks
+
+| Finding | Source | Consequence here |
+|---|---|---|
+| 157 malicious skills confirmed among 98,380, split between credential theft and agent hijacking | arXiv:2602.06547 | exfiltration and instruction override stay CRITICAL |
+| 26.1% of 31,132 skills had at least one weakness | arXiv:2601.10338 | capability and supply-chain checks |
+| Marketplace scanners flag up to 46.8% of skills, a rate the authors question | arXiv:2603.16572 | triage view for likely false positives |
+| Instructions hidden in images evade skill scanners | arXiv:2606.18198 | images stay listed as unexamined |
+
 ## Decision principle
 
 The highest credible open finding and attack chains dominate the decision. A numeric posture score is secondary and cannot cancel a critical path.

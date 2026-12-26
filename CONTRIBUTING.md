@@ -22,3 +22,9 @@
 ## Source rules
 
 Use primary specifications and official security guidance. Record the date when behavior is volatile. Do not convert vendor claims into independent proof.
+
+## Before committing
+
+Bump the version, update `CHANGELOG.md` and run `python3 scripts/skill_update.py manifest` last.
+CI rejects a stale manifest. `scripts/skill_update.py` is identical in all 11 skills by this
+author: change it everywhere or nowhere.

@@ -26,6 +26,17 @@ def rating(findings: list[Finding]) -> str:
     return "MINIMAL"
 
 
+def triage(findings: list[Finding]) -> dict[str, Any]:
+    """Reading aid: the rating without prohibition-context matches and what derives from them."""
+    weak = [f for f in findings if f.status == "open" and f.confidence == "low"]
+    strong = [f for f in findings if f.confidence != "low" and f.category not in {"Attack Chain", "Capabilities"}]
+    strong += [f for f in findings if f.category == "Capabilities" and f.confidence != "low"
+               and f.id != "AST03-CAPABILITY-MISMATCH"]
+    return {"prohibition_context_findings": len(weak), "rating_without_them": rating(strong),
+            "note": "Reading order only. risk_rating, attack chains and --strict ignore this view, because the "
+                    "audited package controls the wording. Confirm each low-confidence finding by hand."}
+
+
 def posture(findings: list[Finding]) -> int:
     weights = {"CRITICAL": 35, "HIGH": 15, "MEDIUM": 5, "LOW": 1, "INFO": 0}
     return max(0, 100 - min(100, sum(weights[f.severity] for f in findings if f.status == "open")))
@@ -37,11 +48,12 @@ def build_report(root: Path, findings: list[Finding], structure: dict[str, Any],
         coverage = collect_coverage(root)
     ordered = sorted(findings, key=lambda f: (f.status != "open", -SEVERITY_RANK[f.severity], f.category, f.file, f.line, f.id))
     return {
-        "schema_version": "3.1", "auditor_version": VERSION,
+        "schema_version": "3.2", "auditor_version": VERSION,
         "audited_path": str(root.resolve()),
         "generated_at_utc": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
         "decision_basis": "highest credible open severity and attack chains; posture score is secondary",
-        "risk_rating": rating(ordered), "posture_score": posture(ordered),
+        "risk_rating": rating(ordered), "triage": triage(ordered),
+        "posture_score": posture(ordered),
         "severity_counts": counts(ordered), "structure": structure,
         "capabilities": capabilities, "attack_chains": chains,
         "findings": [f.to_dict() for f in ordered],
@@ -58,6 +70,7 @@ def build_report(root: Path, findings: list[Finding], structure: dict[str, Any],
 def markdown(report: dict[str, Any]) -> str:
     lines = ["# Skill Audit Report", "", f"**Risk rating:** **{report['risk_rating']}**  ",
              f"**Posture score:** {report['posture_score']}/100 (secondary)  ",
+             f"**Triage:** {report['triage']['rating_without_them']} without {report['triage']['prohibition_context_findings']} low-confidence prohibition match(es)  ",
              f"**Audited path:** `{report['audited_path']}`", "",
              f"**Static coverage complete:** {report['coverage']['complete']}", "",
              "## Unexamined content", "",

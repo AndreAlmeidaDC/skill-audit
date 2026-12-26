@@ -24,7 +24,8 @@ if missing:
     fail("missing files: " + ", ".join(missing))
 metadata = json.loads((ROOT / "metadata.json").read_text(encoding="utf-8"))
 skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-if metadata.get("version") != "2026.10.15" or "2026.10.15" not in skill:
+version = str(metadata.get("version", ""))
+if not version or version not in skill or version not in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"):
     fail("version drift")
 if metadata.get("security_model", {}).get("target_suppression_markers_allowed") is not False:
     fail("target suppression markers must be disabled")
